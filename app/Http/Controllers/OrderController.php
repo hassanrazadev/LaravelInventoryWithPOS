@@ -365,6 +365,13 @@ class OrderController extends Controller implements HasMiddleware
 
     private function validatePrinterOptions(Request $request, ThermalReceiptService $printerService): array
     {
+        $allowedPorts = array_values(array_unique(array_filter([
+            (int) config('pos.printer.port', 9100),
+            9100,
+            515,
+            631,
+        ], static fn (int $port): bool => $port >= 1 && $port <= 65535)));
+
         $validated = $request->validate([
             'driver' => ['nullable', 'string', Rule::in(['tcp', 'http'])],
             'host' => [
@@ -377,7 +384,7 @@ class OrderController extends Controller implements HasMiddleware
                     }
                 },
             ],
-            'port' => ['nullable', 'integer', 'min:1', 'max:65535'],
+            'port' => ['nullable', 'integer', Rule::in($allowedPorts)],
             'http_path' => ['nullable', 'string', 'max:120'],
             'http_format' => ['nullable', 'string', Rule::in(['escpos', 'text'])],
             'paper_width' => ['nullable', 'integer', Rule::in([58, 80])],
