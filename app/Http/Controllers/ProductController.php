@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ProductFormRequest;
 use App\Models\Category;
 use App\Models\Product;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\View\View;
 
 class ProductController extends Controller implements HasMiddleware
 {
@@ -42,14 +44,36 @@ class ProductController extends Controller implements HasMiddleware
 
     /**
      * Display a listing of the resource.
-     *
-     * @return Response
      */
-    public function index()
+    public function index(Request $request): View
     {
-        $products = $this->product->getProducts(true);
+        $stockFilter = in_array($request->query('stock'), ['in_stock', 'low_stock', 'out_of_stock'], true)
+            ? $request->query('stock')
+            : null;
 
-        return view('products.index', compact('products'));
+        $allProducts = $this->product->getProducts(true);
+        $activeProducts = $allProducts->filter(fn (array $product): bool => $product['deleted_at'] === null);
+
+        $stats = [
+            'total_products' => $activeProducts->count(),
+            'total_units' => (int) $activeProducts->sum('quantity'),
+            'low_stock' => $activeProducts->filter(fn (array $product): bool => (int) $product['quantity'] > 0 && (int) $product['quantity'] <= 5)->count(),
+            'out_of_stock' => $activeProducts->filter(fn (array $product): bool => (int) $product['quantity'] <= 0)->count(),
+        ];
+
+        $products = $stockFilter === null
+            ? $allProducts
+            : $allProducts->filter(function (array $product) use ($stockFilter): bool {
+                $qty = (int) $product['quantity'];
+
+                return match ($stockFilter) {
+                    'in_stock' => $qty > 0,
+                    'low_stock' => $qty > 0 && $qty <= 5,
+                    'out_of_stock' => $qty <= 0,
+                };
+            })->values();
+
+        return view('products.index', compact('products', 'stats', 'stockFilter'));
     }
 
     /**

@@ -24,13 +24,46 @@
         @endcan
     </div>
     <div class="page-content fade-in-up">
+        <div class="row mb-4">
+            <div class="col-lg-3 col-sm-6 mb-3 mb-lg-0">
+                <div class="ims-kpi-card">
+                    <div class="ims-kpi-label">Total Products</div>
+                    <div class="ims-kpi-value">{{ $stats['total_products'] }}</div>
+                </div>
+            </div>
+            <div class="col-lg-3 col-sm-6 mb-3 mb-lg-0">
+                <div class="ims-kpi-card">
+                    <div class="ims-kpi-label">Units in Stock</div>
+                    <div class="ims-kpi-value text-primary">{{ number_format($stats['total_units']) }}</div>
+                </div>
+            </div>
+            <div class="col-lg-3 col-sm-6 mb-3 mb-sm-0">
+                <div class="ims-kpi-card">
+                    <div class="ims-kpi-label">Low Stock (&le; 5)</div>
+                    <div class="ims-kpi-value text-warning">{{ $stats['low_stock'] }}</div>
+                </div>
+            </div>
+            <div class="col-lg-3 col-sm-6">
+                <div class="ims-kpi-card">
+                    <div class="ims-kpi-label">Out of Stock</div>
+                    <div class="ims-kpi-value text-danger">{{ $stats['out_of_stock'] }}</div>
+                </div>
+            </div>
+        </div>
+
         <div class="ibox">
             <div class="ibox-head">
                 <div class="ibox-title">Products</div>
+                <div class="d-flex align-items-center" style="gap: 6px;">
+                    <a href="{{ route('products.index') }}" class="btn btn-xs {{ $stockFilter === null ? 'btn-primary' : 'btn-light border' }}">All</a>
+                    <a href="{{ route('products.index', ['stock' => 'in_stock']) }}" class="btn btn-xs {{ $stockFilter === 'in_stock' ? 'btn-primary' : 'btn-light border' }}">In Stock</a>
+                    <a href="{{ route('products.index', ['stock' => 'low_stock']) }}" class="btn btn-xs {{ $stockFilter === 'low_stock' ? 'btn-primary' : 'btn-light border' }}">Low Stock</a>
+                    <a href="{{ route('products.index', ['stock' => 'out_of_stock']) }}" class="btn btn-xs {{ $stockFilter === 'out_of_stock' ? 'btn-primary' : 'btn-light border' }}">Out of Stock</a>
+                </div>
             </div>
             <div class="ibox-body">
                 <div class="table-responsive">
-                <table class="table table-striped table-bordered table-hover" id="category-table" cellspacing="0" width="100%">
+                <table class="table table-striped table-bordered table-hover" id="products-table" cellspacing="0" width="100%">
                     <thead>
                     <tr>
                         <th>ID</th>
@@ -38,21 +71,32 @@
                         <th>Name</th>
                         <th>Category</th>
                         <th>Code</th>
-                        <th>Quantity</th>
+                        <th>Sale Price</th>
+                        <th>Stock</th>
                         <th>Created At</th>
-                        <th></th>
+                        <th class="text-center">Actions</th>
                     </tr>
                     </thead>
                     <tbody>
                     @foreach($products as $product)
+                        @php($qty = (int) $product['quantity'])
                         <tr data-index="{{$product['id']}}">
                             <td>{{$product['id']}}</td>
-                            <td><img class="img-fluid img-50" alt="category" src="{{$product['product_image']}}"></td>
-                            <td>{{$product['product_name']}}</td>
+                            <td><img class="img-fluid img-50" alt="{{ $product['product_name'] }}" src="{{$product['product_image']}}"></td>
+                            <td class="font-weight-medium">{{$product['product_name']}}</td>
                             <td>{{$product['category']}}</td>
                             <td>{{$product['product_code']}}</td>
-                            <td>{{$product['quantity']}}</td>
-                            <td>{{$product['created_at']}}</td>
+                            <td class="font-weight-medium">${{ number_format((float) $product['sale_price'], 2) }}</td>
+                            <td>
+                                @if($qty <= 0)
+                                    <span class="badge badge-soft-danger">Out of Stock</span>
+                                @elseif($qty <= 5)
+                                    <span class="badge badge-soft-warning">Low &middot; {{ $qty }}</span>
+                                @else
+                                    <span class="badge badge-soft-success">{{ $qty }} in stock</span>
+                                @endif
+                            </td>
+                            <td>{{ $product['created_at'] ? $product['created_at']->format('Y-m-d H:i') : '-' }}</td>
                             <td class="text-center">
                                 <a href="{{route('products.show', $product['product_slug'])}}" class="btn btn-info btn-xs m-r-5" data-toggle="tooltip" data-original-title="View"><i class="fa fa-eye font-14"></i></a>
                                 @can('update product')
@@ -86,7 +130,7 @@
 @section('js')
     <script src="{{asset('assets/js/datatables.min.js')}}" type="text/javascript"></script>
     <script type="text/javascript">
-        let dataTable = $('#category-table').DataTable({
+        let dataTable = $('#products-table').DataTable({
             pageLength: 10,
             responsive: true
         });

@@ -130,4 +130,64 @@ class ProductTest extends TestCase
         $this->assertDatabaseMissing('products', ['id' => $product->id]);
         Storage::disk('public')->assertMissing($imagePath);
     }
+
+    public function test_product_index_displays_price_stock_badges_and_filters_by_stock_status(): void
+    {
+        $user = $this->createAdmin();
+        $category = Category::factory()->create(['created_by' => $user->id]);
+
+        Product::factory()->create([
+            'category_id' => $category->id,
+            'created_by' => $user->id,
+            'product_name' => 'Healthy Stock Mouse',
+            'quantity' => 20,
+            'sale_price' => 49.99,
+        ]);
+
+        Product::factory()->create([
+            'category_id' => $category->id,
+            'created_by' => $user->id,
+            'product_name' => 'Low Stock Cable',
+            'quantity' => 3,
+            'sale_price' => 15.00,
+        ]);
+
+        Product::factory()->create([
+            'category_id' => $category->id,
+            'created_by' => $user->id,
+            'product_name' => 'Out Of Stock Hub',
+            'quantity' => 0,
+            'sale_price' => 9.50,
+        ]);
+
+        $this->actingAs($user)->get(route('products.index'))
+            ->assertStatus(200)
+            ->assertSee('Healthy Stock Mouse')
+            ->assertSee('Low Stock Cable')
+            ->assertSee('Out Of Stock Hub')
+            ->assertSee('$49.99')
+            ->assertSee('$15.00')
+            ->assertSee('$9.50')
+            ->assertSee('20 in stock')
+            ->assertSee('Low &middot; 3', false)
+            ->assertSee('Out of Stock');
+
+        $this->actingAs($user)->get(route('products.index', ['stock' => 'low_stock']))
+            ->assertStatus(200)
+            ->assertSee('Low Stock Cable')
+            ->assertDontSee('Healthy Stock Mouse')
+            ->assertDontSee('Out Of Stock Hub');
+
+        $this->actingAs($user)->get(route('products.index', ['stock' => 'out_of_stock']))
+            ->assertStatus(200)
+            ->assertSee('Out Of Stock Hub')
+            ->assertDontSee('Healthy Stock Mouse')
+            ->assertDontSee('Low Stock Cable');
+
+        $this->actingAs($user)->get(route('products.index', ['stock' => 'in_stock']))
+            ->assertStatus(200)
+            ->assertSee('Healthy Stock Mouse')
+            ->assertSee('Low Stock Cable')
+            ->assertDontSee('Out Of Stock Hub');
+    }
 }
